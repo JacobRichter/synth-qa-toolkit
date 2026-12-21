@@ -11,7 +11,7 @@ Many short, decaying or plucked sounds can be represented with simple procedural
 ## Features
 
 1. **Pre-training sample QA** — checks `CLIPPING`, `REVERB_SUSPECT`, `HIGH_NOISE_FLOOR`, `SUB_RUMBLE`, `TRUNCATED_TAIL`, and `PITCH_DRIFT_OR_VIBRATO`.
-2. **Physics-based three-tier advisor** — ranks `procedural`, `dwts`, and `ddsp`; includes a lightweight-first tie-breaker within 15 normalized score points.
+2. **Physics-based three-tier advisor** — ranks `procedural`, `dwts`, and `ddsp`; batch routing chooses the lightest tier when it is within 15 normalized score points of the top score.
 3. **Instrument-family psychoacoustic evaluation** — A-weighting, multi-resolution ERB-STFT, attack/decay, asymmetric artifact penalty, modulation, and three hard vetoes: `VETO_HI_ARTIFACTS`, `VETO_STATIC_SYNTH`, and `VETO_HANGING_TAIL`.
 4. **Batch audit and routing export** — recursively audits WAV folders, optionally evaluates matched candidates, writes a CSV summary, and can emit a deterministic `synthesis_routing.json` manifest.
 5. **Optional atmosphere check** — evaluates stereo ambience without requiring a reference file.
@@ -24,6 +24,8 @@ Many short, decaying or plucked sounds can be represented with simple procedural
 - Pytest to run the test suite
 
 The analysis code uses only NumPy, SciPy, and Python's standard library. Processing is local; no network access is used. Pytest is a development-only test dependency and is not included in `requirements.txt`.
+
+The advisor's normalized scores are relative shares of its three heuristic method scores. They sum to approximately 1 and are not probabilities, confidence values, or measured audio similarity.
 
 ```bash
 python -m pip install -r requirements.txt
@@ -53,6 +55,24 @@ Check a source sample and get a ranked recommendation:
 
 ```bash
 python src/recommend_synthesis.py reference.wav --json
+```
+
+A shortened example of the JSON structure (score values depend on the input sample):
+
+```json
+{
+  "recommendation": {
+    "recommended_id": "procedural",
+    "runner_up_id": "dwts",
+    "scores_raw": {"procedural": 0.62, "dwts": 0.41, "ddsp": 0.16},
+    "scores_normalized": {"procedural": 0.521, "dwts": 0.345, "ddsp": 0.134}
+  },
+  "ranking": [
+    {"id": "procedural", "score": 0.62, "score_normalized": 0.521},
+    {"id": "dwts", "score": 0.41, "score_normalized": 0.345},
+    {"id": "ddsp", "score": 0.16, "score_normalized": 0.134}
+  ]
+}
 ```
 
 Compare the two WAV files:
